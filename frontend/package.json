@@ -9,7 +9,7 @@
     "dev:admin": "vite --config vite.admin.config.ts --port 5174",
     "build": "tsc -b && vite build",
     "build:app": "tsc -b && vite build",
-    "build:admin": "tsc -b && vite build --config vite.admin.config.ts",
+    "build:admin": "tsc -b && vite build --config vite.admin.config.ts && cp dist-admin/admin.html dist-admin/index.html",
     "test": "vitest run",
     "lint": "oxlint",
     "preview": "vite preview",
