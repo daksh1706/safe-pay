@@ -1,4 +1,9 @@
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
+let rawBaseUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
+rawBaseUrl = rawBaseUrl.replace(/\/+$/, "");
+if (!rawBaseUrl.includes("/api/v1") && !rawBaseUrl.includes("localhost")) {
+  rawBaseUrl = `${rawBaseUrl}/api/v1`;
+}
+const BASE_URL = rawBaseUrl;
 
 export interface TransactionPayload {
   transaction_type: string;
