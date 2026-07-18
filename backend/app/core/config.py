@@ -17,6 +17,10 @@ class Settings:
     MODEL_DIR: str = os.environ.get("MODEL_DIR", os.path.join(BASE_DIR, "ml", "model_registry", "v1"))
     DATABASE_URL: str = os.environ.get("DATABASE_URL", f"sqlite:///{os.path.join(BASE_DIR, 'upi_sentinel.db')}")
     
+    def __init__(self):
+        if self.DATABASE_URL.startswith("postgres://"):
+            self.DATABASE_URL = self.DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    
     # Fallback threshold (will try to load from metadata.json)
     DEFAULT_THRESHOLD: float = 0.513478
 

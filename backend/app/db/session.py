@@ -3,10 +3,9 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from backend.app.core.config import settings
 
-# Only apply check_same_thread if using a SQLite database
-connect_args = {}
-if settings.DATABASE_URL and settings.DATABASE_URL.startswith("sqlite"):
-    connect_args["check_same_thread"] = False
+# For SQLite, we require connect_args={"check_same_thread": False}
+is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+connect_args = {"check_same_thread": False} if is_sqlite else {}
 
 engine = create_engine(
     settings.DATABASE_URL, connect_args=connect_args
