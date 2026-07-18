@@ -35,7 +35,9 @@ def seed():
                 db.add(user)
                 print(f"[Seed] Created analyst: {analyst['username']} (role={analyst['role']})")
             else:
-                print(f"[Seed] Analyst already exists: {analyst['username']}")
+                exists.password_hash = pwd_ctx.hash(analyst["password"])
+                exists.role = analyst["role"]
+                print(f"[Seed] Reset/verified analyst: {analyst['username']} (role={analyst['role']})")
         db.commit()
         print("[Seed] Done.")
     finally:
