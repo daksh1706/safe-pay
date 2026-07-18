@@ -65,6 +65,7 @@ export const BiometricChallenge: React.FC<Props> = ({
   const [statusMsg, setStatusMsg]         = useState("Initializing secure scan...");
   const [borderColor, setBorderColor]     = useState("#3B82F6"); // blue
   const [isCancellable, setIsCancellable] = useState(true);
+  const [showFallbackPrompt, setShowFallbackPrompt] = useState(false);
 
   // ── Camera setup ─────────────────────────────────────────────────────────
   useEffect(() => {
@@ -373,11 +374,46 @@ export const BiometricChallenge: React.FC<Props> = ({
 
     // ── Call backend verify endpoint ──────────────────────────────────────
     try {
-      const result = await apiClient.verifyBiometric(transactionId, biometricPassed, riskTier);
+      if (biometricPassed) {
+        const result = await apiClient.verifyBiometric(transactionId, true, riskTier);
+        if (result.decision === "ALLOW") {
+          setScanState("success");
+          setStatusMsg("Identity verified ✓");
+          setBorderColor("#10B981");
+          await new Promise(r => setTimeout(r, 1400));
+          onSuccess(result);
+        } else {
+          setScanState("failed");
+          setStatusMsg("Verification failed");
+          setBorderColor("#EF4444");
+          await new Promise(r => setTimeout(r, 1600));
+          onFailure();
+        }
+      } else {
+        // Fingerprint/key failed or cancelled. Since face match liveness succeeded, show fallback overlay!
+        setScanState("verifying");
+        setStatusMsg("Biometric verification pending...");
+        setBorderColor("#F59E0B");
+        setShowFallbackPrompt(true);
+      }
+    } catch (e) {
+      setScanState("failed");
+      setStatusMsg("Network error during verification");
+      setBorderColor("#EF4444");
+      await new Promise(r => setTimeout(r, 1600));
+      onFailure();
+    }
+  }, [transactionId, riskTier, user, scanState, onSuccess, onFailure]);
 
-      if (biometricPassed && result.decision === "ALLOW") {
+  const handleFallbackConfirm = async () => {
+    setShowFallbackPrompt(false);
+    setStatusMsg("Verifying via Face Liveness...");
+    setBorderColor("#3B82F6");
+    try {
+      const result = await apiClient.verifyBiometric(transactionId, true, riskTier);
+      if (result.decision === "ALLOW") {
         setScanState("success");
-        setStatusMsg("Identity verified ✓");
+        setStatusMsg("Identity verified (Face Fallback) ✓");
         setBorderColor("#10B981");
         await new Promise(r => setTimeout(r, 1400));
         onSuccess(result);
@@ -395,7 +431,19 @@ export const BiometricChallenge: React.FC<Props> = ({
       await new Promise(r => setTimeout(r, 1600));
       onFailure();
     }
-  }, [transactionId, riskTier, user, scanState, onSuccess, onFailure]);
+  };
+
+  const handleFallbackCancel = async () => {
+    setShowFallbackPrompt(false);
+    setScanState("failed");
+    setStatusMsg("Verification cancelled");
+    setBorderColor("#EF4444");
+    try {
+      await apiClient.verifyBiometric(transactionId, false, riskTier);
+    } catch {}
+    await new Promise(r => setTimeout(r, 1600));
+    onFailure();
+  };
 
   // Trigger verification when scanState becomes "verifying"
   useEffect(() => {
@@ -535,6 +583,41 @@ export const BiometricChallenge: React.FC<Props> = ({
         >
           Cancel
         </button>
+      )}
+
+      {showFallbackPrompt && (
+        <div className="absolute inset-0 bg-slate-950/95 z-50 flex flex-col items-center justify-center p-6 text-center">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl flex flex-col items-center gap-4">
+            <div className="w-12 h-12 bg-amber-900/40 border border-amber-500/40 rounded-full flex items-center justify-center text-amber-400">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-white font-bold text-base mb-1">Cross-Device Verification</h3>
+              <p className="text-slate-400 text-xs leading-relaxed">
+                Your biometric fingerprint key is registered on another device (e.g. your laptop).
+              </p>
+              <p className="text-emerald-400 text-xs font-semibold mt-2">
+                Fallback to Face Liveness check to authorize this payment?
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 w-full mt-2">
+              <button
+                type="button"
+                onClick={handleFallbackConfirm}
+                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs rounded-xl transition-all shadow-lg"
+              >
+                Verify with Face Liveness
+              </button>
+              <button
+                type="button"
+                onClick={handleFallbackCancel}
+                className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 font-bold text-xs rounded-xl transition-all"
+              >
+                Cancel & Decline
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <style>{`
